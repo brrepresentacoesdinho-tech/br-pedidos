@@ -1,12 +1,13 @@
 // BR Pedidos — guarda o app no celular para abrir sem internet.
-const VERSAO = 'brpedidos-v1';
+// Mude o número a cada atualização do app: o celular percebe e se atualiza sozinho.
+const VERSAO = 'brpedidos-v2';
 const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(VERSAO);
-    await c.addAll(APP);
+    await c.addAll(APP.map(u => new Request(u, { cache: 'reload' })));
     for (const u of CDN) { try { await c.add(new Request(u, { mode: 'no-cors' })); } catch (_) {} }
     self.skipWaiting();
   })());
