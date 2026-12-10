@@ -1,6 +1,6 @@
 // BR Pedidos — guarda o app no celular para abrir sem internet.
 // Mude o número a cada atualização do app: o celular percebe e se atualiza sozinho.
-const VERSAO = 'brpedidos-v2';
+const VERSAO = 'brpedidos-v3';
 const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
 
