@@ -294,7 +294,7 @@ function viaHTML(o){const c=cliOf(o.cli)||{rz:o.cn},C=cfg(),FN=fOf(o.f),t=sub(o)
  <h5>DADOS DOS PRODUTOS</h5><table class="vt"><tr><th>Descrição</th><th>Unid.</th><th>Quant.</th><th>Valor unit.</th><th>Valor total</th></tr>${o.it.map(i=>`<tr><td>${esc(i.n)}</td><td>${esc(i.e)}</td><td class="n">${qf(i.q)}</td><td class="n">${brl(i.u)}</td><td class="n">${brl(i.t)}</td></tr>`).join('')}</table></div>`}
 function verPed(n){const draw=()=>{const o=orders().find(x=>String(x.n)===String(n));if(!o)return closeSheet();const c=cliOf(o.cli);
  $('#shb').innerHTML=`${viaHTML(o)}<div class="card" style="margin-top:10px"><div class="tot"><span>Fornecedor</span><b>${esc(fNm(o.f))}</b>${o.st==='Cancelado'?'<span>Situação</span><span><span class="tag Cancelado">Cancelado</span></span>':''}<span>Comissão</span><b class="num">R$ ${brl(comO(o))}</b>${o.rom&&X.romaneios[o.rom]?`<span>Romaneio</span><span>Nº ${X.romaneios[o.rom].n}</span>`:''}</div></div>
- <div class="acts"><button class="btn pri" data-a="pdf">Baixar PDF</button><button class="btn te" data-a="wa">WhatsApp</button>
+ <div class="acts"><button class="btn pri" data-a="pdf">Baixar PDF</button><button class="btn te" data-a="wa">WhatsApp (PDF)</button>
  <button class="btn" data-a="edit">Editar</button><button class="btn" data-a="dup">Repetir pedido</button>
  ${o.st!=='Cancelado'?'<button class="btn bad" data-a="Cancelado">Cancelar</button>':'<button class="btn" data-a="Pedido">Reativar</button>'}${o.hist?'':'<button class="btn bad" data-a="del">Excluir</button>'}</div>`;
  $('#shb').onclick=async e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;
@@ -306,20 +306,14 @@ function verPed(n){const draw=()=>{const o=orders().find(x=>String(x.n)===String
  sheet('Pedido '+n,'',draw);draw()}
 function waPhone(t){let d=String(t||'').replace(/\D/g,'');if(d.startsWith('55')&&d.length>=12)d=d.slice(2);d=d.replace(/^0+/,'');if(d.length===10&&/[6-9]/.test(d[2]))d=d.slice(0,2)+'9'+d.slice(2);return d.length===11?'55'+d:''}
 async function sharePdf(o,r){const file=new File([r.blob],r.name,{type:'application/pdf'});
- if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Pedido '+o.n,text:'Pedido '+o.n+' – '+fNm(o.f)});return 'ok'}catch(e){return e&&e.name==='AbortError'?'cancel':'erro'}}return 'nao'}
-async function waSend(o){const c=cliOf(o.cli)||{};let txt=waTxt(o),pdf=null;try{pdf=await pdfPed(o,true)}catch(e){}
- sheet('Enviar pedido '+o.n,`<button class="btn pri w" id="wSh" style="min-height:56px;font-size:17px">Enviar PDF do pedido no WhatsApp</button><p style="color:var(--mut);font-size:14px;margin:6px 0 14px">Abre o menu de compartilhar do celular com a via em PDF (igual à que você salva). Escolha <b>WhatsApp</b> e depois o cliente.</p>
- <details><summary style="cursor:pointer;font-weight:600;padding:8px 0">Outras formas de enviar</summary><label class="f" for="wTel">WhatsApp do cliente</label><input class="in" id="wTel" type="tel" inputmode="tel" value="${esc(c.tel||'')}" placeholder="(73) 99999-9999 — vazio para escolher o contato"><div class="s" id="wInf" style="color:var(--mut);font-size:13px;margin-top:4px"></div>
- <div class="sec">Mensagem</div><pre id="wTx" style="white-space:pre-wrap;background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px;font:14px/1.4 Jost,sans-serif;max-height:260px;overflow:auto;margin:0">${esc(txt)}</pre>
- <div class="acts"><a class="btn te" id="wGo" target="_blank" rel="noopener">Abrir WhatsApp</a><button class="btn" id="wCp">Copiar mensagem</button></div><button class="btn pri w" id="wLk" style="margin-top:8px">Incluir link do PDF na mensagem</button><button class="btn w" id="wPdf" style="margin-top:8px">Baixar PDF da via</button>
- <p style="color:var(--mut);font-size:14px">Mensagem em texto: escolha o número e toque em <b>Abrir WhatsApp</b>. <b>Incluir link do PDF</b> salva a via no seu Google Drive e põe o link na mensagem.</p></details>`);
- $('#wSh').onclick=async()=>{if(!pdf){try{pdf=await pdfPed(o,true)}catch(e){}}if(!pdf)return toast('Gerador de PDF ainda carregando, tente de novo.');const r=await sharePdf(o,pdf);
-  if(r==='nao'){await pdfPed(o);toast('Este aparelho não compartilha arquivos: o PDF foi salvo. Anexe no WhatsApp pelo clipe › Documento.')}else if(r==='erro')toast('Não foi possível compartilhar. Use Baixar PDF da via.')};
- const up=()=>{const raw=$('#wTel').value,n=waPhone(raw);$('#wInf').textContent=raw.replace(/\D/g,'')&&!n?'Número inválido para WhatsApp (precisa DDD + celular). Vai abrir para você escolher o contato.':n?'Enviando para +'+n:'';$('#wGo').href='https://api.whatsapp.com/send?'+(n?'phone='+n+'&':'')+'text='+encodeURIComponent(txt)};
- $('#wTel').oninput=up;up();
- $('#wCp').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Mensagem copiada — cole no WhatsApp')}catch(e){toast('Não foi possível copiar')}};
- $('#wPdf').onclick=()=>pdfPed(o);
- $('#wLk').onclick=async()=>{const b=$('#wLk');b.disabled=true;b.textContent='Gerando PDF no Drive…';try{const r=pdf||await pdfPed(o,true);const b64=await new Promise(res=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.readAsDataURL(r.blob)});const url=await gs('api_pdf',b64,r.name);txt=waTxt(o)+'\n\n📄 Pedido em PDF: '+url;$('#wTx').textContent=txt;up();b.textContent='Link incluído ✓ — toque em Abrir WhatsApp'}catch(e){b.disabled=false;b.textContent='Incluir link do PDF na mensagem';toast('Não foi possível gerar o link (sem internet?)')}}}
+ if(!(navigator.canShare&&navigator.canShare({files:[file]})))return 'nao';
+ try{await navigator.share({files:[file]});return 'ok'}catch(e){return e&&e.name==='AbortError'?'cancel':'erro'}}
+async function waSend(o){let r=null;try{r=await pdfPed(o,true)}catch(e){}if(!r)return toast('Gerador de PDF ainda carregando, tente de novo.');
+ const x=await sharePdf(o,r);if(x==='ok'||x==='cancel')return;
+ if(x==='erro'){sheet('Enviar pedido '+o.n,`<button class="btn pri w" id="wSh" style="min-height:56px;font-size:17px">Enviar PDF do pedido</button><p style="color:var(--mut);font-size:14px">Toque no botão, escolha <b>WhatsApp</b> e depois o cliente. Vai só o arquivo PDF.</p>`);
+  $('#wSh').onclick=async()=>{const y=await sharePdf(o,r);if(y==='ok'||y==='cancel')return closeSheet();closeSheet();salvaPdfWa(r)};return}
+ salvaPdfWa(r)}
+async function salvaPdfWa(r){try{await dl.save({filename:r.name,data:r.blob});toast('Este celular não deixou compartilhar: o PDF foi salvo. No WhatsApp, toque no clipe › Documento e escolha '+r.name)}catch(e){toast('Não foi possível gerar o PDF')}}
 function waTxt(o){const C=cfg();return`*Pedido ${o.n} – ${fNm(o.f)}*\n${o.cn}\nEmissão: ${fdt(o.dt)}\n\n${o.it.map(i=>`${qf(i.q)} x ${i.n} (${i.e}) – R$ ${brl(i.t)}`).join('\n')}\n\n*Total: R$ ${brl(o.tot??totO(o))}*${o.pg?'\nPagamento: '+o.pg:''}${o.cd?' '+o.cd:''}\n\n${fNm(o.f)}`}
 
 let logoURL=null;
