@@ -292,7 +292,7 @@ function viaHTML(o){const c=cliOf(o.cli)||{rz:o.cn},C=cfg(),FN=fOf(o.f),t=sub(o)
  <h5>VALORES</h5><div class="vg">${cell('Total dos produtos',brl(t),3,'rt')}${cell('Desc. %',o.dp?brl(o.dp):'',2,'rt')}${cell('Desc. valor',vd?brl(vd):'',3,'rt')}${cell('Total do pedido',brl(o.tot??totO(o)),4,'rt')}</div>
  <h5>OUTRAS INFORMAÇÕES</h5><div class="vg">${cell('Forma de pagamento',o.pg,4)}${cell('Condição de pagamento',o.cd,8)}${cell('Volumes',o.it.reduce((s,i)=>s+(+i.q||0),0),2)}${cell('Itens',o.it.length,2)}${cell('Observação',o.obs,12)}${cell('E-mail cópia do pedido',o.em||c.em,12)}</div>
  <h5>DADOS DOS PRODUTOS</h5><table class="vt"><tr><th>Descrição</th><th>Unid.</th><th>Quant.</th><th>Valor unit.</th><th>Valor total</th></tr>${o.it.map(i=>`<tr><td>${esc(i.n)}</td><td>${esc(i.e)}</td><td class="n">${qf(i.q)}</td><td class="n">${brl(i.u)}</td><td class="n">${brl(i.t)}</td></tr>`).join('')}</table></div>`}
-function verPed(n){const draw=()=>{const o=orders().find(x=>String(x.n)===String(n));if(!o)return closeSheet();const c=cliOf(o.cli);
+function verPed(n){const draw=()=>{const o=orders().find(x=>String(x.n)===String(n));if(!o)return closeSheet();prepPdf(o);const c=cliOf(o.cli);
  $('#shb').innerHTML=`${viaHTML(o)}<div class="card" style="margin-top:10px"><div class="tot"><span>Fornecedor</span><b>${esc(fNm(o.f))}</b>${o.st==='Cancelado'?'<span>Situação</span><span><span class="tag Cancelado">Cancelado</span></span>':''}<span>Comissão</span><b class="num">R$ ${brl(comO(o))}</b>${o.rom&&X.romaneios[o.rom]?`<span>Romaneio</span><span>Nº ${X.romaneios[o.rom].n}</span>`:''}</div></div>
  <div class="acts"><button class="btn pri" data-a="pdf">Baixar PDF</button><button class="btn te" data-a="wa">WhatsApp (PDF)</button>
  <button class="btn" data-a="edit">Editar</button><button class="btn" data-a="dup">Repetir pedido</button>
@@ -305,14 +305,18 @@ function verPed(n){const draw=()=>{const o=orders().find(x=>String(x.n)===String
   if(ST.includes(a)){if(a==='Cancelado'&&!await ask('Cancelar o pedido '+o.n+'? Os itens voltam ao saldo do romaneio.','Cancelar pedido'))return;if(a==='Pedido'){const f=faltas(o,o.rom,o.n);if(f)return toast('Sem saldo no romaneio para reativar: '+f)}put('pedidos',String(o.n),{...o,st:a==='Pedido'?'Pedido':'Cancelado',tot:o.tot??totO(o)})}}};
  sheet('Pedido '+n,'',draw);draw()}
 function waPhone(t){let d=String(t||'').replace(/\D/g,'');if(d.startsWith('55')&&d.length>=12)d=d.slice(2);d=d.replace(/^0+/,'');if(d.length===10&&/[6-9]/.test(d[2]))d=d.slice(0,2)+'9'+d.slice(2);return d.length===11?'55'+d:''}
-async function sharePdf(o,r){const file=new File([r.blob],r.name,{type:'application/pdf'});
- if(!(navigator.canShare&&navigator.canShare({files:[file]})))return 'nao';
- try{await navigator.share({files:[file]});return 'ok'}catch(e){return e&&e.name==='AbortError'?'cancel':'erro'}}
-async function waSend(o){let r=null;try{r=await pdfPed(o,true)}catch(e){}if(!r)return toast('Gerador de PDF ainda carregando, tente de novo.');
- const x=await sharePdf(o,r);if(x==='ok'||x==='cancel')return;
- if(x==='erro'){sheet('Enviar pedido '+o.n,`<button class="btn pri w" id="wSh" style="min-height:56px;font-size:17px">Enviar PDF do pedido</button><p style="color:var(--mut);font-size:14px">Toque no botão, escolha <b>WhatsApp</b> e depois o cliente. Vai só o arquivo PDF.</p>`);
-  $('#wSh').onclick=async()=>{const y=await sharePdf(o,r);if(y==='ok'||y==='cancel')return closeSheet();closeSheet();salvaPdfWa(r)};return}
- salvaPdfWa(r)}
+let PDFC={k:'',r:null,p:null};
+const pdfKey=o=>JSON.stringify([o.n,o.ts||0,o.tot,o.st,o.it.length,o.cli,o.dt,o.dp,o.pg,o.cd,o.obs,o.em]);
+function prepPdf(o){const k=pdfKey(o);if(PDFC.k===k&&(PDFC.r||PDFC.p))return PDFC.p||Promise.resolve(PDFC.r);PDFC={k,r:null,p:null};
+ PDFC.p=(async()=>{for(let t=0;t<20&&!window.jspdf;t++)await sleep(300);const r=await pdfPed(o,true).catch(()=>null);if(PDFC.k===k){PDFC.r=r;PDFC.p=null}return r})();return PDFC.p}
+function sharePdf(r){const file=new File([r.blob],r.name,{type:'application/pdf'});
+ if(!(navigator.canShare&&navigator.canShare({files:[file]})))return Promise.resolve({x:'nao'});
+ return navigator.share({files:[file]}).then(()=>({x:'ok'}),e=>({x:e&&e.name==='AbortError'?'cancel':'erro',e:(e&&e.name||'erro')+(e&&e.message?': '+e.message:'')}))}
+async function waSend(o){const k=pdfKey(o);let r=PDFC.k===k?PDFC.r:null;
+ if(r){const y=await sharePdf(r);if(y.x==='ok'||y.x==='cancel')return;if(y.x==='nao')return salvaPdfWa(r);return telaEnvio(o,r,y.e)}
+ toast('Preparando o PDF…');r=await prepPdf(o);if(!r)return toast('Não foi possível gerar o PDF. Tente de novo.');telaEnvio(o,r,'')}
+function telaEnvio(o,r,err){sheet('Enviar pedido '+o.n,`<button class="btn pri w" id="wSh" style="min-height:56px;font-size:17px">Enviar PDF do pedido</button><p style="color:var(--mut);font-size:14px">Toque no botão, escolha <b>WhatsApp</b> e depois o cliente. Vai só o arquivo PDF.</p>${err?`<p style="font-size:13px;color:var(--mut)">Motivo da falha anterior: <code>${esc(err)}</code></p>`:''}`);
+ $('#wSh').onclick=()=>{sharePdf(r).then(y=>{if(y.x==='ok'||y.x==='cancel')return closeSheet();if(y.x==='nao'){closeSheet();return salvaPdfWa(r)}$('#shb').querySelector('p:last-child').outerHTML=`<p style="font-size:14px;color:var(--bad)">O celular recusou o envio (<code>${esc(y.e)}</code>). Me mande um print desta tela. Enquanto isso, use <b>Baixar PDF</b> e anexe pelo clipe › Documento.</p>`})}}
 async function salvaPdfWa(r){try{await dl.save({filename:r.name,data:r.blob});toast('Este celular não deixou compartilhar: o PDF foi salvo. No WhatsApp, toque no clipe › Documento e escolha '+r.name)}catch(e){toast('Não foi possível gerar o PDF')}}
 function waTxt(o){const C=cfg();return`*Pedido ${o.n} – ${fNm(o.f)}*\n${o.cn}\nEmissão: ${fdt(o.dt)}\n\n${o.it.map(i=>`${qf(i.q)} x ${i.n} (${i.e}) – R$ ${brl(i.t)}`).join('\n')}\n\n*Total: R$ ${brl(o.tot??totO(o))}*${o.pg?'\nPagamento: '+o.pg:''}${o.cd?' '+o.cd:''}\n\n${fNm(o.f)}`}
 
